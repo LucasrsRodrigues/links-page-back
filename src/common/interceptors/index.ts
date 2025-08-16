@@ -1,0 +1,1 @@
+export { CustomCacheInterceptor } from './cache.interceptor';
