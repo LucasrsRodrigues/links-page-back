@@ -35,17 +35,14 @@ export class LinksService {
     // Invalidar cache do usuário
     await this.invalidateUserLinksCache(userId);
 
-    return link;
+    return {
+      ...link,
+      clicks: Number(link.clicks),
+      position: Number(link.position)
+    };
   }
 
   async findAllByUser(userId: string, includeInactive: boolean = false): Promise<LinkData[]> {
-    // const cacheKey = `links:user:${userId}:${includeInactive}`;
-    // const cachedLinks = await this.cacheManager.get<LinkData[]>(cacheKey);
-
-    // if (cachedLinks) {
-    //   return cachedLinks;
-    // }
-
     const whereClause = includeInactive
       ? { userId }
       : { userId, isActive: true };
@@ -53,7 +50,6 @@ export class LinksService {
     const links = await this.prisma.link.findMany({
       where: whereClause,
       orderBy: { position: 'asc' },
-      // Separar include e _count
       include: {
         user: {
           select: {
@@ -65,7 +61,6 @@ export class LinksService {
       },
     });
 
-    // Buscar contagem de analytics separadamente para cada link
     const linksWithCount = await Promise.all(
       links.map(async (link) => {
         const analyticsCount = await this.prisma.analytics.count({
@@ -77,15 +72,14 @@ export class LinksService {
 
         return {
           ...link,
+          clicks: Number(link.clicks),
+          position: Number(link.position),
           _count: {
             Analytics: analyticsCount,
           },
         };
       })
     );
-
-    // Cache por 5 minutos
-    // await this.cacheManager.set(cacheKey, linksWithCount, 300000);
 
     return linksWithCount as any;
   }
@@ -142,7 +136,6 @@ export class LinksService {
 
     return linkWithCount;
   }
-
 
   async update(id: string, userId: string, updateLinkDto: UpdateLinkDto) {
     await this.findOne(id, userId); // Verifica se existe e se pertence ao usuário
@@ -214,16 +207,9 @@ export class LinksService {
   }
 
   async getDetailedStats(id: string, userId: string) {
-    // const cacheKey = `link:stats:${id}`;
-    // const cachedStats = await this.cacheManager.get(cacheKey);
-
-    // if (cachedStats) {
-    //   return cachedStats;
-    // }
-
     const link = await this.findOne(id, userId);
 
-    const [recentClicks, topCountries, deviceStats] = await Promise.all([
+    const [recentClicks, topCountries, rawDeviceStats] = await Promise.all([
       this.prisma.analytics.findMany({
         where: { linkId: id, event: 'click' },
         orderBy: { createdAt: 'desc' },
@@ -256,21 +242,29 @@ export class LinksService {
       `,
     ]);
 
+    // Converter BigInt para Number
+    const deviceStats = (rawDeviceStats as any[]).map(stat => ({
+      ...stat,
+      count: Number(stat.count)
+    }));
+
+    const formattedTopCountries = topCountries.map(country => ({
+      country: country.country,
+      count: Number(country._count)
+    }));
+
     const stats = {
       link: {
         id: link.id,
         title: link.title,
         url: link.url,
-        clicks: link.clicks,
+        clicks: Number(link.clicks),
       },
       recentClicks,
-      topCountries,
+      topCountries: formattedTopCountries,
       deviceStats,
-      totalClicks: link.clicks,
+      totalClicks: Number(link.clicks),
     };
-
-    // Cache por 15 minutos
-    // await this.cacheManager.set(cacheKey, stats, 900000);
 
     return stats;
   }

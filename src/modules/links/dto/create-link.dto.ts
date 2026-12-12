@@ -3,20 +3,29 @@ import { ApiProperty } from '@nestjs/swagger';
 
 const ALLOWED_ICONS = [
   'globe', 'instagram', 'twitter', 'github', 'linkedin', 'mail',
-  'camera', 'music', 'video', 'heart', 'star', 'zap'
+  'camera', 'music', 'video', 'heart', 'star', 'rocket',
+  'youtube', 'facebook', 'tiktok', 'twitch', 'discord', 'spotify',
+  'apple', 'google', 'phone', 'user', 'briefcase', 'book',
+  'coffee', 'gamepad', 'shopping-bag', 'map-pin', 'calendar'
 ];
 
 const ALLOWED_COLORS = [
-  'from-blue-500 to-purple-500',
-  'from-purple-500 to-pink-500',
-  'from-pink-500 to-orange-500',
-  'from-orange-500 to-yellow-500',
-  'from-green-500 to-teal-500',
-  'from-teal-500 to-cyan-500',
-  'from-cyan-500 to-blue-500',
-  'from-gray-700 to-gray-900',
-  'from-red-500 to-pink-500',
-  'from-indigo-500 to-purple-500'
+  'bg-blue-500',
+  'bg-purple-500',
+  'bg-pink-500',
+  'bg-red-500',
+  'bg-orange-500',
+  'bg-yellow-500',
+  'bg-green-500',
+  'bg-teal-500',
+  'bg-cyan-500',
+  'bg-indigo-500',
+  'bg-violet-500',
+  'bg-rose-500',
+  'bg-emerald-500',
+  'bg-lime-500',
+  'bg-amber-500',
+  'bg-gray-700'
 ];
 
 export class CreateLinkDto {
@@ -43,7 +52,7 @@ export class CreateLinkDto {
   icon?: string;
 
   @ApiProperty({
-    example: 'from-blue-500 to-purple-500',
+    example: 'bg-blue-500',
     enum: ALLOWED_COLORS,
     required: false
   })

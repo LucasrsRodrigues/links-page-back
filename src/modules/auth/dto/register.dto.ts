@@ -6,11 +6,11 @@ export class RegisterDto {
   @IsEmail({}, { message: 'Email deve ter um formato válido' })
   email: string;
 
-  @ApiProperty({ example: 'meuusername' })
+  @ApiProperty({ example: 'meu.username' })
   @IsString()
   @MinLength(3, { message: 'Username deve ter pelo menos 3 caracteres' })
-  @Matches(/^[a-zA-Z0-9_]+$/, {
-    message: 'Username pode conter apenas letras, números e underline',
+  @Matches(/^[a-zA-Z0-9_.]+$/, {
+    message: 'Username pode conter apenas letras, números, underline e ponto',
   })
   username: string;
 

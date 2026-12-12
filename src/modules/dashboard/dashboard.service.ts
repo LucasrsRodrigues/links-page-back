@@ -58,11 +58,14 @@ export class DashboardService {
     ]);
 
     const stats = {
-      totalLinks,
-      activeLinks,
-      totalClicks: totalClicks._sum.clicks || 0,
-      recentClicks,
-      topLinks,
+      totalLinks: Number(totalLinks),
+      activeLinks: Number(activeLinks),
+      totalClicks: Number(totalClicks._sum.clicks || 0),
+      recentClicks: Number(recentClicks),
+      topLinks: topLinks.map(link => ({
+        ...link,
+        clicks: Number(link.clicks)
+      })),
       analytics,
       growthRate: await this.calculateGrowthRate(userId),
     };
@@ -74,17 +77,18 @@ export class DashboardService {
   }
 
   async getAnalyticsOverview(userId: string) {
-    // const cacheKey = `analytics:overview:${userId}`;
-    // const cached = await this.cacheManager.get(cacheKey);
+    try {
+      // const cacheKey = `analytics:overview:${userId}`;
+      // const cached = await this.cacheManager.get(cacheKey);
 
-    // if (cached) {
-    //   return cached;
-    // }
+      // if (cached) {
+      //   return cached;
+      // }
 
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-    const [dailyStats, topCountries, deviceStats] = await Promise.all([
-      this.prisma.$queryRaw`
+      const [rawDailyStats, topCountries, rawDeviceStats] = await Promise.all([
+        this.prisma.$queryRaw`
         SELECT 
           DATE(created_at) as date,
           COUNT(CASE WHEN event = 'click' THEN 1 END) as clicks,
@@ -96,18 +100,18 @@ export class DashboardService {
         ORDER BY date DESC
         LIMIT 30
       `,
-      this.prisma.analytics.groupBy({
-        by: ['country'],
-        where: {
-          userId,
-          country: { not: null },
-          createdAt: { gte: thirtyDaysAgo },
-        },
-        _count: true,
-        orderBy: { _count: { country: 'desc' } },
-        take: 10,
-      }),
-      this.prisma.$queryRaw`
+        this.prisma.analytics.groupBy({
+          by: ['country'],
+          where: {
+            userId,
+            country: { not: null },
+            createdAt: { gte: thirtyDaysAgo },
+          },
+          _count: true,
+          orderBy: { _count: { country: 'desc' } },
+          take: 10,
+        }),
+        this.prisma.$queryRaw`
         SELECT 
           CASE 
             WHEN user_agent ILIKE '%Mobile%' THEN 'Mobile'
@@ -121,18 +125,40 @@ export class DashboardService {
           AND user_agent IS NOT NULL
         GROUP BY device_type
       `,
-    ]);
+      ]);
+      // Converter BigInt para Number nas queries raw
+      const dailyStats = (rawDailyStats as any[]).map(stat => ({
+        ...stat,
+        clicks: Number(stat.clicks),
+        views: Number(stat.views)
+      }));
 
-    const overview = {
-      dailyStats,
-      topCountries,
-      deviceStats,
-    };
+      const deviceStats = (rawDeviceStats as any[]).map(stat => ({
+        ...stat,
+        count: Number(stat.count)
+      }));
 
-    // Cache por 10 minutos
-    // await this.cacheManager.set(cacheKey, overview, 600000);
+      // Converter BigInt no groupBy
+      const formattedTopCountries = topCountries.map(country => ({
+        country: country.country,
+        count: Number(country._count)
+      }));
 
-    return overview;
+      const overview = {
+        dailyStats,
+        topCountries: formattedTopCountries,
+        deviceStats,
+      };
+
+      return overview;
+    } catch (error) {
+      console.error('Error in getAnalyticsOverview:', error);
+      return {
+        dailyStats: [],
+        topCountries: [],
+        deviceStats: [],
+      };
+    }
   }
 
   async calculateGrowthRate(userId: string) {
@@ -157,19 +183,15 @@ export class DashboardService {
       }),
     ]);
 
-    if (previousWeek === 0) return currentWeek > 0 ? 100 : 0;
+    const currentWeekNum = Number(currentWeek);
+    const previousWeekNum = Number(previousWeek);
 
-    return ((currentWeek - previousWeek) / previousWeek) * 100;
+    if (previousWeekNum === 0) return currentWeekNum > 0 ? 100 : 0;
+
+    return ((currentWeekNum - previousWeekNum) / previousWeekNum) * 100;
   }
 
   async getRecentActivity(userId: string, limit: number = 20) {
-    // const cacheKey = `recent:activity:${userId}:${limit}`;
-    // const cached = await this.cacheManager.get(cacheKey);
-
-    // if (cached) {
-    //   return cached;
-    // }
-
     const activity = await this.prisma.analytics.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -184,9 +206,6 @@ export class DashboardService {
       },
     });
 
-    // Cache por 2 minutos
-    // await this.cacheManager.set(cacheKey, activity, 120000);
-
     return activity;
   }
 
@@ -200,11 +219,8 @@ export class DashboardService {
 
     for (const pattern of patterns) {
       if (pattern.includes('*')) {
-        // Para padrões com wildcard, você precisaria implementar
-        // uma função para buscar e deletar múltiplas chaves
         continue;
       }
-      // await this.cacheManager.del(pattern);
     }
   }
 }
